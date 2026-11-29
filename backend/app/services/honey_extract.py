@@ -1,9 +1,14 @@
-"""蜂蜜采收领域服务：采收前需检查蜂群是否有活跃病害防治记录（休药期内），确保蜂蜜安全。采收批次进入加工链起点。"""
+"""蜂蜜采收领域服务：采收前需检查蜂群是否有活跃病害防治记录（休药期内），确保蜂蜜安全。采收批次进入加工链起点。
+
+采收批次可登记计划加工设备；设备被设备维护登记检修停用后，停用生效期间
+不得在该工位开新采收，复机后方可恢复。
+"""
 from __future__ import annotations
 
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.equip_maint import EQUIPMENT_STOPPED
 from app.store import store
 
 
@@ -11,13 +16,26 @@ class HoneyExtractService(BaseModuleService):
     MODULE = "honey_extract"
     ENTITY = "采收批次"
     OPERATION_TERM = "登记采收"
-    LIST_FIELDS = ["采收日期", "蜜脾数量", "含水率", "波美度", "关联蜂群", "关联蜂场", "登记编号", "负责人", "生效版本", "备注说明"]
+    LIST_FIELDS = ["采收日期", "蜜脾数量", "含水率", "波美度", "加工设备", "关联蜂群", "关联蜂场", "登记编号", "负责人", "生效版本", "备注说明"]
     REQUIRED_FIELDS = ["采收日期", "蜜脾数量", "含水率", "关联蜂群", "关联蜂场"]
     STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
     ACTION_RULES = {"登记采收": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}
     NEGATIVE_ACTIONS = ["撤回记录"]
 
+    def _check_equipment_available(self, values: dict[str, Any]) -> tuple[bool, str]:
+        equipment = str(values.get("加工设备") or "").strip()
+        if equipment and store.equipment_status(equipment) == EQUIPMENT_STOPPED:
+            return False, (
+                f"加工设备「{equipment}」已登记检修停用，停用生效后不得在该工位开新采收，"
+                "请等待复机或改派其他工位"
+            )
+        return True, ""
+
     def validate_create(self, values: dict[str, Any]) -> tuple[bool, str]:
+        ok, msg = self._check_equipment_available(values)
+        if not ok:
+            return False, msg
+
         colony_id = values.get("关联蜂群")
         apiary_id = values.get("关联蜂场")
 
@@ -41,6 +59,10 @@ class HoneyExtractService(BaseModuleService):
 
     def validate_action(self, entry: dict[str, Any], action: str) -> tuple[bool, str]:
         if action in ("登记采收", "提交确认"):
+            ok, msg = self._check_equipment_available(entry)
+            if not ok:
+                return False, msg
+
             colony_id = entry.get("关联蜂群")
             apiary_id = entry.get("关联蜂场")
 

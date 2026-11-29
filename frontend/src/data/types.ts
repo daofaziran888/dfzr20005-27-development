@@ -18,6 +18,8 @@ export type ModuleMeta = {
   actions: string[]
   actionTargets: Record<string, string>
   metrics: string[]
+  // 系统生成或流转管理的字段，登记弹窗不展示，仍在列表中可见。
+  createHiddenFields?: string[]
 }
 
 export type PageResult = {

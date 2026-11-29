@@ -452,13 +452,13 @@ class TestSeedDataIntegrity:
         assert len(active) == 0
 
     def test_all_modules_have_seed_data(self):
-        """所有18个模块都有种子数据"""
+        """所有20个模块都有种子数据"""
         all_modules = [
             "apiary_site", "colony", "migration", "floral_period",
             "disease_ctrl", "honey_extract", "filter_station", "concentrate",
             "blending_honey", "filling_line", "label_design", "quality_lab",
             "warehouse_honey", "trace_honey", "cert_organic", "shipment_honey",
-            "customer_fb", "equip_maint"
+            "customer_fb", "equip_maint", "honey_handover", "honey_work_log"
         ]
         for module in all_modules:
             rows = store.rows(module)

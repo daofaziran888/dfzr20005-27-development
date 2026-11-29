@@ -59,3 +59,28 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+export type HandoverSummary = {
+  采收批次: number
+  原蜜脾数量: number
+  累计已确认框数: number
+  剩余待加工: number
+  生效交接单: EntryRow | null
+  交接单: EntryRow[]
+  工位加工汇总: {
+    加工设备: string
+    处理框数: number
+    已确认框数: number
+    记录数: number
+    开工时间: string
+    停机时间: string
+    复机时间: string
+  }[]
+  加工记录: EntryRow[]
+}
+
+export async function loadHandoverSummary(extractId: number): Promise<HandoverSummary> {
+  const response = await request(`/api/honey-handover/extract/${extractId}`)
+  if (!response.ok) throw new Error('在制采收交接汇总读取失败')
+  return await response.json()
+}

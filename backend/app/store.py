@@ -10,10 +10,15 @@ from app.seed import SEED_ROWS
 
 
 class Store:
+    # 采收交接相关表允许在没有种子数据时自动建立。
+    EXTRA_TABLES = ("honey_handover", "honey_work_log")
+
     def __init__(self) -> None:
         self._tables: dict[str, list[dict[str, Any]]] = {
             name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
         }
+        for name in self.EXTRA_TABLES:
+            self._tables.setdefault(name, [])
 
     def module_names(self) -> list[str]:
         return sorted(self._tables)
@@ -90,6 +95,48 @@ class Store:
             {"label": "异常量", "value": sum(int(item["abnormal"]) for item in modules)},
         ]
         return {"cards": cards, "modules": modules}
+
+    def equipment_status(self, equipment: str) -> str | None:
+        """查询指定采收工位（设备名称）当前运行状态：运行中/检修停用/None（未登记）。"""
+        if not equipment:
+            return None
+        statuses = {
+            str(row.get("设备状态"))
+            for row in self.rows("equip_maint")
+            if str(row.get("设备名称", "")) == str(equipment) and row.get("设备状态")
+        }
+        if "检修停用" in statuses:
+            return "检修停用"
+        if "运行中" in statuses:
+            return "运行中"
+        return None
+
+    def active_handover(self, extract_id: int) -> dict[str, Any] | None:
+        """采收批次当前生效（待加工/待重派，未撤回未完结）的在制采收交接单。"""
+        for row in self.rows("honey_handover"):
+            if int(row.get("关联采收批次", 0)) == extract_id and row.get("status") in ("待加工", "待重派"):
+                return row
+        return None
+
+    def confirmed_frames(self, extract_id: int) -> int:
+        """采收批次已确认采收的加工记录框数合计（跨工位累计）。"""
+        total = 0
+        for row in self.rows("honey_work_log"):
+            if int(row.get("关联采收批次", 0)) == extract_id and row.get("status") == "已确认":
+                total += int(row.get("处理框数", 0) or 0)
+        return total
+
+    def handover_completed_frames(self, extract_id: int) -> int:
+        """交接单上登记的累计已完成框数（取历次交接快照的最大值）。
+
+        交接单的已完成框数是累计快照，重办交接复用同一完成量，
+        因此取最大值而不是求和，避免重提一次就翻倍。
+        """
+        completed = 0
+        for row in self.rows("honey_handover"):
+            if int(row.get("关联采收批次", 0)) == extract_id and row.get("status") != "已撤回":
+                completed = max(completed, int(row.get("已完成框数", 0) or 0))
+        return completed
 
 
 store = Store()
